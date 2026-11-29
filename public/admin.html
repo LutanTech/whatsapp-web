@@ -7031,7 +7031,7 @@ function markUploadingMessageSent(id){
     wrapper.querySelectorAll(".text-slate-400").forEach(node=>{
         if(node.textContent==="Uploading...")node.remove();
     });
-    wrapper.querySelectorAll(".bg-black/30").forEach(node=>node.remove());
+    wrapper.querySelectorAll('[class~="bg-black/30"]').forEach(node=>node.remove());
 }
 
 async function toggleStickerMenu() {
