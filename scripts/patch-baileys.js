@@ -19,4 +19,20 @@ if(source.includes(old)){
  throw new Error("Baileys source changed. View Once patch was not applied.")
 }
 
-const statusHandler="ws.on('CB:status', async node => {\\n\\t\\ttry {\\n\\t\\t\\tconst from = node.attrs?.from || ''\\n\\t\\t\\tconst hasEncryptedPayload = !!getBinaryNodeChild(node, 'enc')\\n\\t\\t\\tif (hasEncryptedPayload && (from === 'status@broadcast' || from.endsWith('@g.us'))) {\\n\\t\\t\\t\\tconsole.log('[STATUS STANZA] Decrypting and processing', { from, id: node.attrs?.id, offline: !!node.attrs?.offline })\\n\\t\\t\\t\\tawait processNodeWithBuffer(node, 'handling status stanza', handleMessage)\\n\\t\\t\\t} else {\\n\\t\\t\\t\\tconsole.log('[STATUS STANZA] Acknowledging non message status stanza', { from, id: node.attrs?.id })\\n\\t\\t\\t\\tawait sendMessageAck(node)\\n\\t\\t\\t}\\n\\t\\t} catch (error) {\\n\\t\\t\\tonUnexpectedError(error, 'handling status stanza')\\n\\t\\t}\\n\\t})"\nif(recvSource.includes("[STATUS STANZA] Decrypting and processing")){\n console.log("[POSTINSTALL] Baileys status processing fix already applied")\n}else if(recvSource.includes("ws.on('CB:status'")){\n const legacyHandler="ws.on('CB:status', node => {\\n\\t\\tsendMessageAck(node).catch(error => onUnexpectedError(error, 'acking status stanza'))\\n\\t})"\n if(!recvSource.includes(legacyHandler))throw new Error("Unknown existing Baileys status handler. Status patch was not changed.")\n recvSource=recvSource.replace(legacyHandler,statusHandler)\n fs.writeFileSync(recvFile,recvSource)\n console.log("[POSTINSTALL] Applied Baileys encrypted Status processing fix")\n}else{\n const anchors=["ws.on('CB:message'","ws.on(\\"CB:message\\\""]\n const anchor=anchors.find(value=>recvSource.includes(value))\n if(!anchor)throw new Error("Baileys status handler anchor not found")\n recvSource=recvSource.replace(anchor,statusHandler+"\\n\\n\\t"+anchor)\n fs.writeFileSync(recvFile,recvSource)\n console.log("[POSTINSTALL] Applied Baileys encrypted Status processing fix")\n}
+const statusHandler="ws.on('CB:status', async node => {\n\t\ttry {\n\t\t\tconst from = node.attrs?.from || ''\n\t\t\tconst hasEncryptedPayload = !!getBinaryNodeChild(node, 'enc')\n\t\t\tif (hasEncryptedPayload && (from === 'status@broadcast' || from.endsWith('@g.us'))) {\n\t\t\t\tconsole.log('[STATUS STANZA] Decrypting and processing', { from, id: node.attrs?.id, offline: !!node.attrs?.offline })\n\t\t\t\tawait processNodeWithBuffer(node, 'handling status stanza', handleMessage)\n\t\t\t} else {\n\t\t\t\tconsole.log('[STATUS STANZA] Acknowledging non message status stanza', { from, id: node.attrs?.id })\n\t\t\t\tawait sendMessageAck(node)\n\t\t\t}\n\t\t} catch (error) {\n\t\t\tonUnexpectedError(error, 'handling status stanza')\n\t\t}\n\t})"
+if(recvSource.includes("[STATUS STANZA] Decrypting and processing")){
+ console.log("[POSTINSTALL] Baileys status processing fix already applied")
+}else if(recvSource.includes("ws.on('CB:status'")){
+ const legacyHandler="ws.on('CB:status', node => {\n\t\tsendMessageAck(node).catch(error => onUnexpectedError(error, 'acking status stanza'))\n\t})"
+ if(!recvSource.includes(legacyHandler))throw new Error("Unknown existing Baileys status handler. Status patch was not changed.")
+ recvSource=recvSource.replace(legacyHandler,statusHandler)
+ fs.writeFileSync(recvFile,recvSource)
+ console.log("[POSTINSTALL] Applied Baileys encrypted Status processing fix")
+}else{
+ const anchors=["ws.on('CB:message'","ws.on(\"CB:message\""]
+ const anchor=anchors.find(value=>recvSource.includes(value))
+ if(!anchor)throw new Error("Baileys status handler anchor not found")
+ recvSource=recvSource.replace(anchor,statusHandler+"\n\n\t"+anchor)
+ fs.writeFileSync(recvFile,recvSource)
+ console.log("[POSTINSTALL] Applied Baileys encrypted Status processing fix")
+}
