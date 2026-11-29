@@ -1080,6 +1080,14 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                 
                 return {
                     ...row,
+                    sender_name:
+                        isGroup
+                            ? (
+                                outgoing
+                                    ? owner || name || row.sender_name || ""
+                                    : name || row.sender_name || ""
+                            )
+                            : row.sender_name || name || "",
                     phone,
                     chat_name: chatName,
                     last_from_me: outgoing,
