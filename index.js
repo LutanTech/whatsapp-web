@@ -2497,6 +2497,9 @@ app.post("/api/messages/send",requireSession, async(req,res)=>{
                         error:"Unsupported media type"
                     })
 
+                if(body.view_once&&!["image","video"].includes(mediaType))
+                    return res.status(400).json({error:"View once only supports photos and videos"})
+
                 if(
                     typeof media.base64!=="string"||
                     !media.base64
@@ -2566,6 +2569,12 @@ app.post("/api/messages/send",requireSession, async(req,res)=>{
 
                 }
 
+            }
+
+            if(body.view_once){
+                if(!["image","video"].includes(mediaType))
+                    return res.status(400).json({error:"View once only supports photos and videos"})
+                outgoing.viewOnce=true
             }
 
         }else{
