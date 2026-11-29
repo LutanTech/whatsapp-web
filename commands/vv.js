@@ -2,39 +2,32 @@ const {
     downloadMediaMessage
 } = require("@whiskeysockets/baileys")
 
-function getQuotedMedia(msg) {
-    const content = msg?.message
-
-    if (!content)
-        return null
-
-    const context =
-        content.extendedTextMessage?.contextInfo ||
-        content.imageMessage?.contextInfo ||
-        content.videoMessage?.contextInfo ||
-        content.audioMessage?.contextInfo ||
-        content.documentMessage?.contextInfo
-
-    const quoted = context?.quotedMessage
-
-    if (!quoted)
-        return null
-
-    if (quoted.imageMessage)
-        return { type: "image", message: quoted.imageMessage }
-
-    if (quoted.videoMessage)
-        return { type: "video", message: quoted.videoMessage }
-
-    if (quoted.audioMessage)
-        return { type: "audio", message: quoted.audioMessage }
-
-    if (quoted.documentMessage)
-        return { type: "document", message: quoted.documentMessage }
-
+function getQuotedMedia(msg){
+    const content=msg?.message
+    if(!content)return null
+    const context=content.extendedTextMessage?.contextInfo||content.imageMessage?.contextInfo||content.videoMessage?.contextInfo||content.audioMessage?.contextInfo||content.documentMessage?.contextInfo
+    const quoted=context?.quotedMessage
+    if(!quoted)return null
+    let node=quoted
+    for(let i=0;i<12;i++){
+        const next=node.ephemeralMessage?.message||node.viewOnceMessage?.message||node.viewOnceMessageV2?.message||node.viewOnceMessageV2Extension?.message||node.documentWithCaptionMessage?.message
+        if(!next)break
+        node=next
+    }
+    for(const [key,type] of [["imageMessage","image"],["videoMessage","video"],["audioMessage","audio"],["documentMessage","document"]]){
+        if(node[key])return{
+            type,
+            message:node[key],
+            key:{
+                remoteJid:context.remoteJid||msg.key?.remoteJid,
+                id:context.stanzaId,
+                participant:context.participant,
+                fromMe:false
+            }
+        }
+    }
     return null
 }
-
 function getOwnerJid(sock) {
     const id = sock?.user?.id
 
@@ -126,7 +119,7 @@ async function executeMedia({
 
         const buffer = await downloadMediaMessage(
             {
-                key: replyMessage?.key,
+                key: media.key||replyMessage?.key,
                 message: {
                     [`${media.type}Message`]: media.message
                 }
@@ -135,7 +128,7 @@ async function executeMedia({
             {},
             {
                 logger: console,
-                reuploadRequest: sock.updateMediaMessage
+                reuploadRequest:async msg=>sock.updateMediaMessage(msg)
             }
         )
 
