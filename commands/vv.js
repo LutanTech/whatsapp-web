@@ -5,18 +5,27 @@ const {
 function getQuotedMedia(msg) {
     const content = msg?.message
     if (!content) return null
-    const context =
-        content.extendedTextMessage?.contextInfo ||
-        content.imageMessage?.contextInfo ||
-        content.videoMessage?.contextInfo ||
-        content.audioMessage?.contextInfo ||
-        content.documentMessage?.contextInfo
+    const context = content.extendedTextMessage?.contextInfo || content.imageMessage?.contextInfo || content.videoMessage?.contextInfo || content.audioMessage?.contextInfo || content.documentMessage?.contextInfo
     const quoted = context?.quotedMessage
     if (!quoted) return null
-    if (quoted.imageMessage) return { type: "image", message: quoted.imageMessage }
-    if (quoted.videoMessage) return { type: "video", message: quoted.videoMessage }
-    if (quoted.audioMessage) return { type: "audio", message: quoted.audioMessage }
-    if (quoted.documentMessage) return { type: "document", message: quoted.documentMessage }
+    let node = quoted
+    for (let i = 0; i < 12; i++) {
+        const next = node.ephemeralMessage?.message || node.viewOnceMessage?.message || node.viewOnceMessageV2?.message || node.viewOnceMessageV2Extension?.message || node.documentWithCaptionMessage?.message
+        if (!next) break
+        node = next
+    }
+    for (const [key, type] of [["imageMessage","image"],["videoMessage","video"],["audioMessage","audio"],["documentMessage","document"]]) {
+        if (node[key]) return {
+            type,
+            message: node[key],
+            key: {
+                remoteJid: context.remoteJid || msg.key?.remoteJid,
+                id: context.stanzaId,
+                participant: context.participant,
+                fromMe: false
+            }
+        }
+    }
     return null
 }
 
@@ -54,6 +63,10 @@ function releaseAutomaticSend(message, completed) {
 
 async function executeMedia({sock,jid,media,replyMessage}) {
     if (!sock) throw new Error("Baileys socket is unavailable")
+    if (!media?.type || !media?.message) {
+        if (jid) await sock.sendMessage(jid,{text:"❌ Reply to a photo, video, audio, or document with *.vv*"},replyMessage ? {quoted:replyMessage} : undefined)
+        return false
+    }
     const isAutomatic = isInternalViewOnceMessage(replyMessage)
     if (isAutomatic && !claimAutomaticSend(replyMessage)) {
         console.warn(`[VV] Duplicate internal send suppressed: ${replyMessage.key.id}`)
@@ -65,7 +78,7 @@ async function executeMedia({sock,jid,media,replyMessage}) {
         console.log(`[VV] Downloading ${media.type}`)
         const buffer = await downloadMediaMessage(
             {
-                key: replyMessage?.key,
+                key: media.key || replyMessage?.key,
                 message: {
                     [`${media.type}Message`]: media.message
                 }
@@ -74,7 +87,7 @@ async function executeMedia({sock,jid,media,replyMessage}) {
             {},
             {
                 logger: console,
-                reuploadRequest: sock.updateMediaMessage
+                reuploadRequest: async msg => sock.updateMediaMessage(msg)
             }
         )
         if (!buffer) throw new Error("Media download returned empty data")
