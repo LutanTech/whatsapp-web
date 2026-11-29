@@ -551,7 +551,7 @@ body.theme-emerald #chatMessagesContainer {
 					<label class="block text-xs font-semibold text-slate-300 mb-1.5 ml-1">Admin Email</label>
 					<div class="relative">
 						<i class="fa-solid fa-envelope absolute left-4 top-3.5 text-xs text-anon-muted"></i>
-						<input type="email" id="adminEmail" placeholder="admin@bot.com" required class="w-full bg-anon-panel/80 border border-anon-border/80 rounded-lg pl-10 pr-4 py-3 text-sm outline-none focus:border-anon-accent focus:ring-1 focus:ring-anon-accent transition-all text-anon-text placeholder-anon-muted/50">
+						<input type="email" id="adminEmail" type="email" autocomplete="username" placeholder="admin@bot.com" required class="w-full bg-anon-panel/80 border border-anon-border/80 rounded-lg pl-10 pr-4 py-3 text-sm outline-none focus:border-anon-accent focus:ring-1 focus:ring-anon-accent transition-all text-anon-text placeholder-anon-muted/50">
 					</div>
 				</div>
 				<div>
@@ -4137,7 +4137,6 @@ function renderNormalMessages(messages){
                 </button>
             </div>`:"";
 		
-	    console.log(m.sender_avatar,  avatarUrl, m)
 
 
         return`
@@ -6475,7 +6474,7 @@ function bindSwipeReply() {
 	});
 
 	window.addEventListener('keydown',(e)=>{
-		if(e.key.toLowerCase() === 'escape'){
+		if(String(e.key||'').toLowerCase() === 'escape'){
 			e.preventDefault()
 			handleChatAction('close')
 			closeContextMenus()
@@ -7008,14 +7007,12 @@ async function deletePendingMessage(id,removeElement=true){
 
 	let el = document.querySelector(`[data-pending-id='${id}']`)
 
-	console.log(el, '-------------------', id)
 
     return new Promise((resolve,reject)=>{
         const tx=db.transaction("pendingMessages","readwrite")
         tx.objectStore("pendingMessages").delete(id)
-        tx.oncomplete=resolve
+        tx.oncomplete=()=>{if(removeElement)el?.remove();resolve()}
         tx.onerror=()=>reject(tx.error)
-		if(el) el.remove()
     })
 }
 
