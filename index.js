@@ -10,7 +10,7 @@ const { generateWAMessageFromContent, proto }=require("@whiskeysockets/baileys")
 const { pair, logout, restoreSessions, getSessions, getSession,createSession, getPresence, isOnlinePresence, requestPresence, setSessionEventEmitter, createQRSession, setJwt, getContact, getFavoriteStickers } = require("./lib/sessions")
 const { refreshConversationAvatar, refreshSessionAvatars } = require("./lib/avatar-refresh")
 const { all, run, get } = require("./lib/database")
-const { recordMessage, conversationKey, setMessageEmitter } = require("./lib/messages")
+const { recordMessage, conversationKey, setMessageEmitter, emitMessage } = require("./lib/messages")
 const {  getSavedContactName, clean, unsavedName, getGroupMetadata, setPendingIds, scan } = require("./lib/bot")
 const { getFullProfilePictureUrl, clearAvatarCache } = require("./lib/avatars")
 const fs = require("fs")
@@ -2448,6 +2448,9 @@ app.post("/api/messages/send",requireSession, async(req,res)=>{
         )
 
         let outgoing
+        let localViewOnceBuffer=null
+        let localViewOnceType=""
+        let localViewOnceMime=""
 
         if(media){
 
@@ -2525,6 +2528,12 @@ app.post("/api/messages/send",requireSession, async(req,res)=>{
                     return res.status(400).json({
                         error:"Media data is empty"
                     })
+
+                if(body.view_once){
+                    localViewOnceBuffer=buffer
+                    localViewOnceType=mediaType
+                    localViewOnceMime=media.mimetype||(mediaType==="image"?"image/jpeg":"video/mp4")
+                }
 
                 const caption=text||undefined
 
@@ -2625,6 +2634,38 @@ app.post("/api/messages/send",requireSession, async(req,res)=>{
                     sendOptions
                 )
             }
+        if(localViewOnceBuffer?.length&&sent?.key?.id){
+            try{
+                const activeSession=getSession(target.row.session_id)||target.session
+                const folder=path.join(MEDIA_DIR,"viewonce")
+                fs.mkdirSync(folder,{recursive:true})
+                const extension=localViewOnceType==="image"?"jpg":"mp4"
+                const fileName=String(sent.key.id).replace(/[^a-zA-Z0-9_-]/g,"")+"."+extension
+                const filePath=path.join(folder,fileName)
+                const mediaPath="/uploads/viewonce/"+fileName
+                await fs.promises.writeFile(filePath,localViewOnceBuffer)
+                await recordMessage({
+                    session:activeSession,
+                    session_id:target.row.session_id,
+                    key:sent.key,
+                    message:sent.message||{},
+                    jid:target.jid,
+                    sender:target.row.session_id,
+                    from_me:1,
+                    is_view_once:true,
+                    media_type:localViewOnceType,
+                    media_path:mediaPath,
+                    mime_type:localViewOnceMime,
+                    media_size:localViewOnceBuffer.length,
+                    timestamp:sent.messageTimestamp||Math.floor(Date.now()/1000),
+                    sender_name:activeSession?.sock?.user?.name||""
+                })
+                await run("UPDATE messages SET media_path=?,is_view_once=1,media_type=?,mime_type=?,media_size=? WHERE session_id=? AND msg_id=?",[mediaPath,localViewOnceType,localViewOnceMime,localViewOnceBuffer.length,target.row.session_id,sent.key.id])
+                emitMessage(target.row.session_id,{id:sent.key.id,media_path:mediaPath,media_type:localViewOnceType},"media-update")
+            }catch(e){
+                console.error("[VIEW ONCE] Local copy save failed:",e.message)
+            }
+        }
         if(body.client_id&&sent?.key?.id){
             pendingClientIds.set(
                 `${target.row.session_id}:${sent.key.id}`,
