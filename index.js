@@ -961,9 +961,15 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                     String(session.sock?.user?.name || "").trim()
 
                 const target =
-                    isGroup || isChannel
-                        ? row.sender
-                        : jid
+                    isGroup
+                        ? (
+                            row.last_from_me
+                                ? sessionID
+                                : row.sender
+                        )
+                        : isChannel
+                            ? row.sender
+                            : jid
 
                 const live =
                     String(
@@ -972,6 +978,15 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                             target
                         ) || ""
                     ).trim()
+
+                if(isGroup&&!row.group_name){
+                    const groupName=await getGroupMetadata(
+                        session.sock,
+                        jid
+                    )
+                    if(groupName)
+                        row.group_name=groupName
+                }
 
                 const stored =
                     String(row.sender_name || "").trim()
@@ -1070,7 +1085,11 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                     last_from_me: outgoing,
                     last_sender_name:
                         isGroup
-                            ? name || row.sender
+                            ? (
+                                outgoing
+                                    ? owner || name || sessionID
+                                    : name || row.sender
+                            )
                             : "",
                     other_user_name:
                         isStatus
