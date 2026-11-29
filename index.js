@@ -1054,10 +1054,14 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                         ? n
                         : ""
 
-                const name =
-                    safe(stored) ||
+                const savedName =
+                    stored ||
                     safe(live) ||
                     incoming ||
+                    ""
+
+                const name =
+                    savedName ||
                     (push ? unsavedName(push) : "")
 
                 const outgoing =
