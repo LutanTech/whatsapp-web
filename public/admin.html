@@ -2223,7 +2223,7 @@ function getConversationTitle(c) {
 	if (c.jid === "status@broadcast") return "Status";
 	if (c.jid?.endsWith("@newsletter")) return c.group_name || c.channel_name || "WhatsApp Channel";
 	if (c.jid?.endsWith("@g.us")) return c.group_name || c.chat_name || c.jid;
-	return c.chat_name || c.jid || "Unknown User";
+	return c.chat_name || c.phone || c.display_jid || c.jid || "Unknown User";
 }
 
 function setPresenceDot(conversation) {
