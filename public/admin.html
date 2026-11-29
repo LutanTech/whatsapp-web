@@ -7002,7 +7002,7 @@ async function getPendingMessages(){
     })
 }
 
-async function deletePendingMessage(id){
+async function deletePendingMessage(id,removeElement=true){
     const db=await pendingDB
 
 
@@ -7017,6 +7017,21 @@ async function deletePendingMessage(id){
         tx.onerror=()=>reject(tx.error)
 		if(el) el.remove()
     })
+}
+
+function markUploadingMessageSent(id){
+    const wrapper=document.querySelector(`[data-pending-id="${id}"]`);
+    if(!wrapper)return;
+    wrapper.querySelectorAll(".upload-progress,.upload-percent,.upload-bar").forEach(node=>node.remove());
+    wrapper.querySelectorAll(".retry-pending").forEach(node=>node.remove());
+    wrapper.querySelectorAll("[data-message-status]").forEach(node=>{
+        node.className="fas fa-check text-slate-400";
+        node.title="Sent";
+    });
+    wrapper.querySelectorAll(".text-slate-400").forEach(node=>{
+        if(node.textContent==="Uploading...")node.remove();
+    });
+    wrapper.querySelectorAll(".bg-black/30").forEach(node=>node.remove());
 }
 
 async function toggleStickerMenu() {
@@ -7246,8 +7261,8 @@ async function sendComposerMessage(event){
                     xhr.send(payload);
                 });
 
-                await deletePendingMessage(pendingId);
-                document.getElementById(uploadUI.id)?.remove();
+                markUploadingMessageSent(pendingId);
+                await deletePendingMessage(pendingId,false);
             }
         }else{
             const pendingId=crypto.randomUUID();
@@ -7297,8 +7312,8 @@ async function sendComposerMessage(event){
                 xhr.send(payload);
             });
 
-            await deletePendingMessage(pendingId);
-            document.getElementById(uploadUI.id)?.remove();
+            markUploadingMessageSent(pendingId);
+            await deletePendingMessage(pendingId,false);
         }
 
         
