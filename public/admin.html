@@ -601,9 +601,17 @@ body.theme-emerald #chatMessagesContainer {
 						<div class="flex items-center gap-2">
 							<h1 class="font-bold text-sm text-anon-text tracking-wide">LuChat</h1>
 						</div>
-						<div class="flex items-center gap-1.5 text-xs font-medium text-anon-accent">
-							<span id="socket-text">Connecting...</span>
-							<i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+						<div class="flex items-center gap-3 text-[10px] font-medium">
+							<div class="flex items-center gap-1.5" title="WhatsApp connection">
+								<i class="fa-solid fa-phone text-[9px]"></i>
+								<span id="phone-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+								<span id="phone-text">Connecting...</span>
+							</div>
+							<div class="flex items-center gap-1.5" title="Socket connection">
+								<i class="fa-solid fa-arrow-right-arrow-left text-[9px]"></i>
+								<span id="socket-dot-inline" class="w-2 h-2 rounded-full bg-amber-500"></span>
+								<span id="socket-text">Connecting...</span>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -2658,7 +2666,9 @@ function initAdminConsole() {
 			socket = io();
 			socket.on("connect",async()=>{
 				el("socket-dot").className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-anon-sidebar glow-active"
+				el("socket-dot-inline").className="w-2 h-2 rounded-full bg-emerald-500"
 				el("socket-text").innerText="Connected"
+				el("socket-text").className="text-emerald-400"
 			
 				const sessionId=localStorage.getItem('adminSession')
 			
@@ -2674,8 +2684,9 @@ function initAdminConsole() {
 			socket.on("disconnect", () => {
 				el("socket-dot")
 					.className = "absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-500 border-2 border-anon-sidebar animate-pulse";
-				el("socket-text")
-					.innerText = "Reconnecting...";
+				el("socket-dot-inline").className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+				el("socket-text").innerText="Disconnected"
+				el("socket-text").className="text-amber-400"
 				document.querySelectorAll("[data-pending-id]").forEach(el=>{
 						el.querySelector(".retry-pending")?.classList.remove("hidden")
 					})
@@ -7451,6 +7462,17 @@ async function fetchHealth() {
 		if (!r.ok) throw Error();
 		const d = await r.json();
 		const status = el("wa-setting-status");
+		const session=Array.isArray(d.sessions)
+			?d.sessions.find(s=>String(s.id)===String(adminSessionId))||d.sessions[0]
+			:null
+		const phoneConnected=session?.status==="connected"
+		const phoneDot=el("phone-dot")
+		const phoneText=el("phone-text")
+		if(phoneDot)phoneDot.className=`w-2 h-2 rounded-full ${phoneConnected?"bg-emerald-500":"bg-amber-500"}`
+		if(phoneText){
+			phoneText.innerText=phoneConnected?"Connected":"Disconnected"
+			phoneText.className=phoneConnected?"text-emerald-400":"text-amber-400"
+		}
 		if (status) {
 			status.innerText = d.status === "ok" ? "Connected" : "Degraded";
 			status.className = d.status === "ok" ?
