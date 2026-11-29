@@ -6734,7 +6734,7 @@ function renderAttachmentPreview(){
 
 function updateViewOnceOption(){
     const toggle=el("viewOnceToggle");
-    if(toggle?.checked&&(selectedAttachments.length!==1||!/^(image|video)\\//.test(selectedAttachments[0]?.type||""))){
+    if(toggle?.checked&&(selectedAttachments.length!==1||!/^(image|video)\//.test(selectedAttachments[0]?.type||""))){
         toggle.checked=false;
         showToast("View once supports one photo or video at a time","error");
     }
@@ -6764,7 +6764,7 @@ function handleAttachmentChange(event){
     }
 
     selectedAttachments.push(...valid);
-    const viewOnceSupported=selectedAttachments.length===1&&/^(image|video)\\//.test(selectedAttachments[0]?.type||"");
+    const viewOnceSupported=selectedAttachments.length===1&&/^(image|video)\//.test(selectedAttachments[0]?.type||"");
     el("viewOnceOption")?.classList.toggle("hidden",!viewOnceSupported);
     if(!viewOnceSupported&&el("viewOnceToggle"))el("viewOnceToggle").checked=false;
 
