@@ -995,6 +995,18 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                 const owner =
                     String(session.sock?.user?.name || "").trim()
 
+                let resolvedJid=jid
+
+                if(!isGroup&&!isChannel&&!isStatus&&jid.endsWith("@lid")){
+                    try{
+                        const mapping=session.sock?.signalRepository?.lidMapping
+                        if(mapping&&typeof mapping.getPNForLID==="function")
+                            resolvedJid=await mapping.getPNForLID(jid)||jid
+                    }catch(e){
+                        console.warn("[LID] Conversation display resolution failed:",jid,e.message)
+                    }
+                }
+
                 const target =
                     isGroup
                         ? (
@@ -1004,7 +1016,7 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                         )
                         : isChannel
                             ? row.sender
-                            : jid
+                            : resolvedJid
 
                 const live =
                     String(
@@ -1094,9 +1106,13 @@ app.get("/api/conversations", requireSession, async (req, res) => {
 
                 if(!phone.endsWith('@g.us')){
                 if(phone.endsWith("@lid")){
-                    phone=await s.sock.signalRepository.lidMapping.getPNForLID(phone)
-                    if(!phone)
+                    try{
+                        const mapping=s.sock?.signalRepository?.lidMapping
+                        if(mapping&&typeof mapping.getPNForLID==="function")
+                            phone=await mapping.getPNForLID(phone)||""
+                    }catch{
                         phone=""
+                    }
                 }
                 phone=phone
                 .replace("@s.whatsapp.net","")
