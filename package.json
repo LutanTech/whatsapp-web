@@ -5,7 +5,7 @@
     "main": "index.js",
     "scripts": {
         "start": "node index.js",
-        "postinstall": "node scripts/patch-baileys.js"
+        "postinstall": "node /home3/tunujournl/repositories/wa/scripts/patch-baileys.js"
     },
     "engines": {
         "node": ">=20"
