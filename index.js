@@ -1055,8 +1055,8 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                         : ""
 
                 const name =
-                    safe(live) ||
                     safe(stored) ||
+                    safe(live) ||
                     incoming ||
                     (push ? unsavedName(push) : "")
 
