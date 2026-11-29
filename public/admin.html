@@ -1309,12 +1309,12 @@ body.theme-emerald #chatMessagesContainer {
 				
 			</div>
 			
-			<div class="p-4 space-y-5 overflow-y-auto max-h-[95vh] scrollbar-thin">
+			<div class="p-4 space-y-5 flex flex-1 min-h-0 flex-col overflow-hidden">
 				<div class="relative flex items-center bg-anon-panel/80 rounded-lg px-3.5 py-2.5 border border-anon-border/80 focus-within:border-anon-accent/50 focus-within:ring-1 focus-within:ring-anon-accent/50">
 					<i class="fa-solid fa-magnifying-glass text-anon-muted text-xs mr-3"></i>
 					<input id="contactSearch" type="text" placeholder="Search contacts..." class="w-full bg-transparent text-xs outline-none text-anon-text placeholder-anon-muted/60" oninput="renderContacts(this.value)">
 				</div>
-				<div class="grid grid-cols-1 sm:grid-cols-2" id="contactsList" onscroll="loadMoreContacts()">
+				<div class="grid grid-cols-1 sm:grid-cols-2 flex-1 min-h-0 overflow-y-auto content-start scrollbar-thin" id="contactsList" onscroll="loadMoreContacts(this)">
 					
 				</div>
 			</div>
@@ -1887,6 +1887,7 @@ let start = currentPage * per_page
 let end = start + per_page
 let pageContacts = contacts.slice(0, end)
 let contactsCount = 0
+let contactsLoading = false
 const timestamp = new Date().toISOString()
 let conversationsRefreshTimer = null;
 const viewedStatusesSet = new Set();
@@ -4236,91 +4237,81 @@ function prependMessagesToChat(messages) {
 	container.insertAdjacentHTML("afterbegin", html);
 }
 
-function getStoredContactsLength() {
-	fetch('/api/contacts/length')
-		.then(r => r.json())
-		.then(data => {
-			contactsCount = data.count
-			return true
-			
-		})
-		.catch(err => {
-			return false
-		})
-	
-}
-
-function loadMoreContacts(el) {
-	if (el.scrollTop + el.clientHeight >= el.scrollHeight - 20)
-		currentPage < allPages ? getContacts(currentPage) : null
-}
-
-async function getContacts(cpage) {
-	currentPage = cpage || 0
-	
-	await getStoredContactsLength()
-	
-	
-	const contactList = document.querySelector('#contactsList')
-	const storedContacts = localStorage.getItem('contacts')
-	
-	if (storedContacts) {
-		contacts = JSON.parse(storedContacts)
-		if (contactsCount !== storedContacts.length) {
-			localStorage.removeItem('contacts')
-			contacts = await fetchContacts()
-		}
-	} else {
-		contacts = await fetchContacts()
-		if (!contacts?.length) return
+async function getStoredContactsLength() {
+	try {
+		const r=await fetch('/api/contacts/length')
+		if(!r.ok)throw Error()
+		const data=await r.json()
+		contactsCount=Number(data.count)||0
+		return contactsCount
+	} catch {
+		return null
 	}
-	contacts_length = contacts.length
-	allPages = Math.ceil(contacts_length / per_page)
-	has_next = allPages > currentPage
-	has_prev = currentPage > 0
-	start = currentPage * per_page
-	end = start + per_page
-	pageContacts = contacts.slice(0, end)
-	
-	contactList.innerHTML = ''
-	
-	const span = el('contactSpan')
-	span.textContent = `(0 - ${end < contacts_length ? end : contacts_length} of ${contacts_length})`
-	
-	pageContacts.forEach(c => {
-		const cc = document.createElement('div')
-		cc.className = ' border-b border-anon-border p-4'
-		
-		cc.innerHTML = `
-                <div class="flex items-center justify-between gap-3">
-                    <div class="flex justify-between gap-3 w-full">
-                        <div>
-                            <div class="font-semibold text-xs">${escapeHtml(c.name)}</div>
-                            <div class="text-xs opacity-70">${escapeHtml(c.phone || '')}</div>
-                        </div>
+}
 
-                        <div
-                            onclick="closeModal('contactsModal');startChatWithContact('${escapeAttr(c.phone || '')}')"
-                            class="cursor-pointer hover:text-anon-accent border-anon-accent hover:outline hover:outline-[#10b981]"
-                            style="padding:5px 10px;border-radius:20%;"
-                        >
-                            <i class="fas fa-message text-anon-accent"></i>
-                        </div>
-                    </div>
+function loadMoreContacts(container) {
+	if(!container||contactsLoading||currentPage>=allPages)return
+	if(container.scrollTop+container.clientHeight>=container.scrollHeight-40)getContacts(currentPage)
+}
 
-                    <div class="text-xs opacity-60">${escapeHtml(c.email || '')}</div>
-                </div>
-            `
-		contactList.appendChild(cc)
-	})
-	
-	currentPage = currentPage < allPages ? currentPage + 1 : allPages
-	
-	return {
-		allPages,
-		has_next,
-		has_prev,
-		currentPage
+async function getContacts(cpage=0) {
+	if(contactsLoading)return
+	contactsLoading=true
+	const contactList=el('contactsList')
+	const span=el('contactSpan')
+	try {
+		if(cpage===0||!contacts.length){
+			currentPage=0
+			contactList.innerHTML=''
+			await getStoredContactsLength()
+			const storedContacts=localStorage.getItem('contacts')
+			if(storedContacts){
+				try{contacts=JSON.parse(storedContacts)}catch{contacts=[]}
+				if(!Array.isArray(contacts)||contactsCount&&contactsCount!==contacts.length){
+					localStorage.removeItem('contacts')
+					contacts=[]
+				}
+			}
+			if(!contacts.length){
+				contacts=await fetchContacts()||[]
+				localStorage.setItem('contacts',JSON.stringify(contacts))
+			}
+			contacts_length=contacts.length
+			allPages=Math.ceil(contacts_length/per_page)
+		}
+		if(!contacts_length){
+			span.textContent='(0 contacts)'
+			contactList.innerHTML='<p class="p-4 text-center text-xs text-anon-muted">No contacts found.</p>'
+			return
+		}
+		const start=cpage*per_page
+		const end=Math.min(start+per_page,contacts_length)
+		if(start>=contacts_length)return
+		contacts.slice(start,end).forEach(c=>{
+			const cc=document.createElement('div')
+			cc.className='border-b border-anon-border p-4'
+			cc.innerHTML=`
+				<div class="flex items-center justify-between gap-3">
+					<div class="flex justify-between gap-3 w-full">
+						<div>
+							<div class="font-semibold text-xs">${escapeHtml(c.name)}</div>
+							<div class="text-xs opacity-70">${escapeHtml(c.phone||'')}</div>
+						</div>
+						<div onclick="closeModal('contactsModal');startChatWithContact('${escapeAttr(c.phone||'')}')" class="cursor-pointer hover:text-anon-accent border-anon-accent hover:outline hover:outline-[#10b981]" style="padding:5px 10px;border-radius:20%;">
+							<i class="fas fa-message text-anon-accent"></i>
+						</div>
+					</div>
+					<div class="text-xs opacity-60">${escapeHtml(c.email||'')}</div>
+				</div>
+			`
+			contactList.appendChild(cc)
+		})
+		currentPage=cpage+1
+		has_next=currentPage<allPages
+		has_prev=currentPage>1
+		span.textContent=`(0 - ${end} of ${contacts_length})`
+	} finally {
+		contactsLoading=false
 	}
 }
 
