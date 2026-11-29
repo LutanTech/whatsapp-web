@@ -1,6 +1,9 @@
 const {
     downloadMediaMessage
 } = require("@whiskeysockets/baileys")
+const fs = require("fs")
+const path = require("path")
+const { get } = require("../lib/database")
 
 function getQuotedMedia(msg) {
     const content = msg?.message
@@ -83,17 +86,29 @@ async function executeMedia({sock,jid,media,replyMessage}) {
     let sentSuccessfully = false
     try {
         const ownerJid = getOwnerJid(sock)
-        const downloadMessage={key:media.key||replyMessage?.key,message:{[`${media.type}Message`]:media.message}}
-        console.log("[VV DEBUG] Download starting",JSON.stringify({type:media.type,key:downloadMessage.key,mediaKeyPresent:!!media.message.mediaKey,urlPresent:!!media.message.url,directPathPresent:!!media.message.directPath,mimetype:media.message.mimetype,fileLength:media.message.fileLength,ownerJid}))
-        const buffer = await downloadMediaMessage(
-            downloadMessage,
-            "buffer",
-            {},
-            {
-                logger: console,
-                reuploadRequest: async msg => sock.updateMediaMessage(msg)
+        let buffer=null
+        const quotedId=media.key?.id||""
+        const sessionId=String(session?.id||"")
+        if(sessionId&&quotedId){
+            const row=await get("SELECT media_path,media_type,mime_type,file_name FROM messages WHERE session_id=? AND msg_id=? LIMIT 1",[sessionId,quotedId])
+            console.log("[VV DEBUG] Stored original lookup",JSON.stringify({sessionId,quotedId,found:!!row,mediaPath:row?.media_path,mediaType:row?.media_type}))
+            if(row?.media_path){
+                const publicDir=path.resolve(process.cwd(),"public")
+                const filePath=path.resolve(publicDir,String(row.media_path).replace(/^\\/+/, ""))
+                if(filePath.startsWith(publicDir+path.sep)&&fs.existsSync(filePath)&&fs.statSync(filePath).isFile()){
+                    buffer=fs.readFileSync(filePath)
+                    console.log("[VV DEBUG] Reusing stored media",JSON.stringify({filePath,size:buffer.length}))
+                    media.type=row.media_type||media.type
+                    media.message.mimetype=row.mime_type||media.message.mimetype
+                    media.message.fileName=row.file_name||media.message.fileName
+                }else console.warn("[VV DEBUG] Stored media file unavailable",JSON.stringify({filePath,exists:fs.existsSync(filePath)}))
             }
-        )
+        }
+        if(!buffer){
+            const downloadMessage={key:media.key||replyMessage?.key,message:{[`${media.type}Message`]:media.message}}
+            console.log("[VV DEBUG] Download starting",JSON.stringify({type:media.type,key:downloadMessage.key,mediaKeyPresent:!!media.message.mediaKey,urlPresent:!!media.message.url,directPathPresent:!!media.message.directPath,mimetype:media.message.mimetype,fileLength:media.message.fileLength,ownerJid}))
+            buffer=await downloadMediaMessage(downloadMessage,"buffer",{},{logger:console,reuploadRequest:async msg=>sock.updateMediaMessage(msg)})
+        }
         console.log("[VV DEBUG] Download returned",JSON.stringify({type:media.type,bufferLength:buffer?.length||0}))
         if (!buffer) throw new Error("Media download returned empty data")
         if (media.type === "image") {
@@ -119,7 +134,7 @@ async function executeMedia({sock,jid,media,replyMessage}) {
     }
 }
 
-async function execute({sock,message,jid}) {
+async function execute({sock,session,message,jid}) {
     console.log("[VV DEBUG] Execute called",JSON.stringify({jid,commandId:message?.key?.id}))
     const media = getQuotedMedia(message)
     console.log("[VV DEBUG] Extraction result",JSON.stringify({found:!!media,type:media?.type,quotedMessageId:media?.key?.id}))
