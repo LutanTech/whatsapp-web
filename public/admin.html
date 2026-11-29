@@ -2704,15 +2704,22 @@ function initAdminConsole() {
                 if(!message)
                     return
             
-                const img=message.querySelector("img")
+                const mediaNode=message.querySelector("img,video")
             
-                if(!img)
+                if(!mediaNode)
                     return
             
                 const path=`${data.media_path}?t=${Date.now()}`
             
-                img.src=path
-				img.setAttribute('onclick',`openMediaModal('${path}', '${type}')`)
+                if(mediaNode.tagName==="VIDEO"){
+                    const source=mediaNode.querySelector("source")
+                    if(source)source.src=path
+                    else mediaNode.src=path
+                    mediaNode.load()
+                }else{
+                    mediaNode.src=path
+                    mediaNode.setAttribute('onclick',`openMediaModal('${path}', '${type}')`)
+                }
             
             })
 		
