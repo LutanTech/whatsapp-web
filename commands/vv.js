@@ -72,7 +72,7 @@ function releaseAutomaticSend(message, completed) {
     if (completed) automaticSendCompleted.set(key, Date.now())
 }
 
-async function executeMedia({sock,jid,media,replyMessage}) {
+async function executeMedia({sock,session,jid,media,replyMessage}) {
     if (!sock) throw new Error("Baileys socket is unavailable")
     if (!media?.type || !media?.message) {
         if (jid) await sock.sendMessage(jid,{text:"❌ Reply to a photo, video, audio, or document with *.vv*"},replyMessage ? {quoted:replyMessage} : undefined)
@@ -138,7 +138,7 @@ async function execute({sock,session,message,jid}) {
     console.log("[VV DEBUG] Execute called",JSON.stringify({jid,commandId:message?.key?.id}))
     const media = getQuotedMedia(message)
     console.log("[VV DEBUG] Extraction result",JSON.stringify({found:!!media,type:media?.type,quotedMessageId:media?.key?.id}))
-    return executeMedia({sock,jid,media,replyMessage:message})
+    return executeMedia({sock,session,jid,media,replyMessage:message})
 }
 
 module.exports = {
