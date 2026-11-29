@@ -815,7 +815,12 @@ body.theme-emerald #chatMessagesContainer {
 						</button>
 					</div>
 					
-					<div id="stickerMenu" class="hidden flex flex-wrap gap-4 mb-2 rounded-lg bg-anon-panel border border-anon-border shadow-xl overflow-y-auto p-6 max-w-[400px]" style="position: fixed; bottom: 120px; max-height: 210px; z-index: 999; border-top:15px solid #0f172a" onscroll="loadMoreStickers(this)">
+					<label id="viewOnceOption" class="hidden items-center gap-2 text-[10px] text-slate-300 px-2 pb-2 cursor-pointer">
+                        <input id="viewOnceToggle" type="checkbox" class="accent-anon-accent" onchange="updateViewOnceOption()">
+                        <i class="fa-solid fa-eye"></i>
+                        Send as view once
+                    </label>
+                    <div id="stickerMenu" class="hidden flex flex-wrap gap-4 mb-2 rounded-lg bg-anon-panel border border-anon-border shadow-xl overflow-y-auto p-6 max-w-[400px]" style="position: fixed; bottom: 120px; max-height: 210px; z-index: 999; border-top:15px solid #0f172a" onscroll="loadMoreStickers(this)">
 					</div>
 					
 					<div id="emojiMenu" class="hidden flex-wrap max-w-[400px] fixed bottom-[120px] z-[999] right-0 gap-1 p-2 mb-2 rounded-lg bg-anon-panel border border-anon-border shadow-xl overflow-y-auto max-h-[210px]">
@@ -6727,10 +6732,19 @@ function renderAttachmentPreview(){
                     .join(" · ");
 }
 
+function updateViewOnceOption(){
+    const toggle=el("viewOnceToggle");
+    if(toggle?.checked&&(selectedAttachments.length!==1||!/^(image|video)\\//.test(selectedAttachments[0]?.type||""))){
+        toggle.checked=false;
+        showToast("View once supports one photo or video at a time","error");
+    }
+}
 function clearAttachment(){
     selectedAttachments=[];
     const input=el("attachmentInput");
     if(input)input.value="";
+    if(el("viewOnceToggle"))el("viewOnceToggle").checked=false;
+    el("viewOnceOption")?.classList.add("hidden");
     renderAttachmentPreview();
     updateComposerState();
 }
@@ -6750,6 +6764,9 @@ function handleAttachmentChange(event){
     }
 
     selectedAttachments.push(...valid);
+    const viewOnceSupported=selectedAttachments.length===1&&/^(image|video)\\//.test(selectedAttachments[0]?.type||"");
+    el("viewOnceOption")?.classList.toggle("hidden",!viewOnceSupported);
+    if(!viewOnceSupported&&el("viewOnceToggle"))el("viewOnceToggle").checked=false;
 
     renderAttachmentPreview();
     setComposerStatus(
@@ -7167,6 +7184,7 @@ async function sendComposerMessage(event){
                     client_id:pendingId,
                     conversation_key:conversationKey,
                     text:i===0?text:"",
+                    view_once:Boolean(el("viewOnceToggle")?.checked&&files.length===1&&i===0),
                     media:{
                         type,
                         mimetype:file.type||"application/octet-stream",
