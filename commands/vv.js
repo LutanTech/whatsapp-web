@@ -4,28 +4,36 @@ const {
 
 function getQuotedMedia(msg) {
     const content = msg?.message
-    if (!content) return null
-    const context = content.extendedTextMessage?.contextInfo || content.imageMessage?.contextInfo || content.videoMessage?.contextInfo || content.audioMessage?.contextInfo || content.documentMessage?.contextInfo
-    const quoted = context?.quotedMessage
-    if (!quoted) return null
-    let node = quoted
-    for (let i = 0; i < 12; i++) {
-        const next = node.ephemeralMessage?.message || node.viewOnceMessage?.message || node.viewOnceMessageV2?.message || node.viewOnceMessageV2Extension?.message || node.documentWithCaptionMessage?.message
-        if (!next) break
-        node = next
+    console.log("[VV DEBUG] Incoming command",JSON.stringify({id:msg?.key?.id,jid:msg?.key?.remoteJid,fromMe:msg?.key?.fromMe,contentKeys:Object.keys(content||{})}))
+    if (!content) {
+        console.warn("[VV DEBUG] Command has no message content")
+        return null
     }
+    const context = content.extendedTextMessage?.contextInfo || content.imageMessage?.contextInfo || content.videoMessage?.contextInfo || content.audioMessage?.contextInfo || content.documentMessage?.contextInfo
+    console.log("[VV DEBUG] Context",JSON.stringify({found:!!context,stanzaId:context?.stanzaId,remoteJid:context?.remoteJid,participant:context?.participant,quotedKeys:Object.keys(context?.quotedMessage||{})}))
+    const quoted = context?.quotedMessage
+    if (!quoted) {
+        console.warn("[VV DEBUG] No quotedMessage found. Context keys:",Object.keys(context||{}))
+        return null
+    }
+    let node = quoted
+    const wrappers = []
+    for (let i = 0; i < 12; i++) {
+        const wrapper = ["ephemeralMessage","viewOnceMessage","viewOnceMessageV2","viewOnceMessageV2Extension","documentWithCaptionMessage"].find(key=>node?.[key]?.message)
+        if (!wrapper) break
+        wrappers.push(wrapper)
+        node = node[wrapper].message
+    }
+    console.log("[VV DEBUG] Unwrapped quoted message",JSON.stringify({wrappers,keys:Object.keys(node||{})}))
     for (const [key, type] of [["imageMessage","image"],["videoMessage","video"],["audioMessage","audio"],["documentMessage","document"]]) {
-        if (node[key]) return {
-            type,
-            message: node[key],
-            key: {
-                remoteJid: context.remoteJid || msg.key?.remoteJid,
-                id: context.stanzaId,
-                participant: context.participant,
-                fromMe: false
-            }
+        if (node[key]) {
+            const media=node[key]
+            const result={type,message:media,key:{remoteJid:context.remoteJid||msg.key?.remoteJid,id:context.stanzaId,participant:context.participant,fromMe:false}}
+            console.log("[VV DEBUG] Media found",JSON.stringify({type,mediaKeyPresent:!!media.mediaKey,urlPresent:!!media.url,directPathPresent:!!media.directPath,mimetype:media.mimetype,fileLength:media.fileLength,quotedKey:result.key}))
+            return result
         }
     }
+    console.warn("[VV DEBUG] No supported media node found",JSON.stringify({keys:Object.keys(node||{})}))
     return null
 }
 
@@ -75,14 +83,10 @@ async function executeMedia({sock,jid,media,replyMessage}) {
     let sentSuccessfully = false
     try {
         const ownerJid = getOwnerJid(sock)
-        console.log(`[VV] Downloading ${media.type}`)
+        const downloadMessage={key:media.key||replyMessage?.key,message:{[`${media.type}Message`]:media.message}}
+        console.log("[VV DEBUG] Download starting",JSON.stringify({type:media.type,key:downloadMessage.key,mediaKeyPresent:!!media.message.mediaKey,urlPresent:!!media.message.url,directPathPresent:!!media.message.directPath,mimetype:media.message.mimetype,fileLength:media.message.fileLength,ownerJid}))
         const buffer = await downloadMediaMessage(
-            {
-                key: media.key || replyMessage?.key,
-                message: {
-                    [`${media.type}Message`]: media.message
-                }
-            },
+            downloadMessage,
             "buffer",
             {},
             {
@@ -90,6 +94,7 @@ async function executeMedia({sock,jid,media,replyMessage}) {
                 reuploadRequest: async msg => sock.updateMediaMessage(msg)
             }
         )
+        console.log("[VV DEBUG] Download returned",JSON.stringify({type:media.type,bufferLength:buffer?.length||0}))
         if (!buffer) throw new Error("Media download returned empty data")
         if (media.type === "image") {
             await sock.sendMessage(ownerJid,{image:buffer,caption:media.message.caption||"✅ Image"})
@@ -106,6 +111,7 @@ async function executeMedia({sock,jid,media,replyMessage}) {
         console.log(`[VV] ${media.type} sent to owner`)
         return true
     } catch (error) {
+        console.error("[VV DEBUG] Failure details",JSON.stringify({name:error?.name,message:error?.message,stack:error?.stack,mediaType:media?.type,quotedKey:media?.key||replyMessage?.key}))
         console.error("[VV] Error:",error)
         return false
     } finally {
@@ -114,7 +120,9 @@ async function executeMedia({sock,jid,media,replyMessage}) {
 }
 
 async function execute({sock,message,jid}) {
+    console.log("[VV DEBUG] Execute called",JSON.stringify({jid,commandId:message?.key?.id}))
     const media = getQuotedMedia(message)
+    console.log("[VV DEBUG] Extraction result",JSON.stringify({found:!!media,type:media?.type,quotedMessageId:media?.key?.id}))
     return executeMedia({sock,jid,media,replyMessage:message})
 }
 
