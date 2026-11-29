@@ -7229,7 +7229,7 @@ async function sendComposerMessage(event){
                         let data={};
                         try{data=JSON.parse(xhr.responseText)}catch{}
 
-                        if(xhr.status>=200&&xhr.status<300)
+                        if(xhr.status>=200&&xhr.status<300&&data.success!==false)
                             resolve(data);
                         else
                             reject(new Error(data.error||"Message could not be sent"));
@@ -7246,6 +7246,7 @@ async function sendComposerMessage(event){
                     xhr.send(payload);
                 });
 
+                await deletePendingMessage(pendingId);
                 document.getElementById(uploadUI.id)?.remove();
             }
         }else{
@@ -7279,7 +7280,7 @@ async function sendComposerMessage(event){
                     let data={};
                     try{data=JSON.parse(xhr.responseText)}catch{}
 
-                    if(xhr.status>=200&&xhr.status<300)
+                    if(xhr.status>=200&&xhr.status<300&&data.success!==false)
                         resolve(data);
                     else
                         reject(new Error(data.error||"Message could not be sent"));
@@ -7296,6 +7297,7 @@ async function sendComposerMessage(event){
                 xhr.send(payload);
             });
 
+            await deletePendingMessage(pendingId);
             document.getElementById(uploadUI.id)?.remove();
         }
 
