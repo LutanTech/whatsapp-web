@@ -2704,11 +2704,18 @@ function initAdminConsole() {
                 if(!message)
                     return
             
-                const mediaNode=message.querySelector("img,video")
-            
-                if(!mediaNode)
+                const viewOnceButton=message.querySelector("[data-view-once]")
+                if(viewOnceButton){
+                    viewOnceButton.dataset.viewSrc=data.media_path
+                    viewOnceButton.dataset.viewType=data.media_type||""
+                    viewOnceButton.dataset.viewMime=data.mime_type||""
+                    viewOnceButton.disabled=false
+                    const label=viewOnceButton.querySelector(".text-xs")
+                    if(label)label.textContent="Tap to open once"
                     return
-            
+                }
+                const mediaNode=message.querySelector("img,video")
+                if(!mediaNode)return
                 const path=`${data.media_path}?t=${Date.now()}`
             
                 if(mediaNode.tagName==="VIDEO"){
@@ -4039,7 +4046,12 @@ function renderNormalMessages(messages){
             </div>`:"";
 
         let media="";
-        if(m.media_type==="image"||m.media_type==="sticker"||m.mime_type?.startsWith("image/")){
+        if(Number(m.is_view_once)===1){
+            const locked=localStorage.getItem("view_once_"+String(m.msg_id||m.id))==="1";
+            media=locked
+                ?`<div class="flex items-center gap-3 rounded-lg bg-black/30 border border-slate-700/60 p-4"><i class="fa-solid fa-lock text-slate-400 text-xl"></i><div><div class="text-sm font-semibold text-slate-200">View Once</div><div class="text-xs text-slate-400">Already opened in LuChat</div></div></div>`
+                :`<button type="button" data-view-once="1" data-view-id="${escapeAttr(m.msg_id||m.id)}" data-view-src="${escapeAttr(m.media_path||"")}" data-view-type="${escapeAttr(m.media_type||"")}" data-view-mime="${escapeAttr(m.mime_type||"")}" onclick="openViewOnceMessage(this)" ${m.media_path?"":"disabled"} class="w-full flex items-center gap-3 rounded-lg bg-black/30 border border-anon-accent/40 p-4 text-left disabled:opacity-50"><span class="w-11 h-11 rounded-full bg-anon-accent/20 flex items-center justify-center"><i class="fa-solid fa-eye text-anon-accent text-lg"></i></span><span class="flex-1"><span class="block text-sm font-semibold text-slate-100">View Once</span><span class="block text-xs text-slate-400">${m.media_path?"Tap to open once":"Preparing media…"}</span></span><i class="fa-solid fa-chevron-right text-slate-400"></i></button>`;
+        }else if(m.media_type==="image"||m.media_type==="sticker"||m.mime_type?.startsWith("image/")){
             media=`<div class="mb-1.5 overflow-hidden rounded-xs" style="width:fit-content;margin:auto">
                 <img src="${escapeHtml(m.media_path)}" class="w-full max-h-60 object-cover cursor-pointer"
                     ${m.media_type==="sticker"?'style="max-width:120px;max-height:120px;object-fit:contain"':""}
@@ -5889,6 +5901,21 @@ function closeReactionModal() {
 let mediaGalleryItems=[];
 let mediaGalleryIndex=0;
 
+function openViewOnceMessage(button){
+    const id=String(button?.dataset.viewId||"")
+    const src=String(button?.dataset.viewSrc||"")
+    const type=String(button?.dataset.viewType||"")
+    const mime=String(button?.dataset.viewMime||"")
+    if(!id||!src||!["image","video"].includes(type))return
+    const key="view_once_"+id
+    if(localStorage.getItem(key)==="1"){
+        button.outerHTML='<div class="flex items-center gap-3 rounded-lg bg-black/30 border border-slate-700/60 p-4"><i class="fa-solid fa-lock text-slate-400 text-xl"></i><div><div class="text-sm font-semibold text-slate-200">View Once</div><div class="text-xs text-slate-400">Already opened in LuChat</div></div></div>'
+        return
+    }
+    localStorage.setItem(key,"1")
+    button.outerHTML='<div class="flex items-center gap-3 rounded-lg bg-black/30 border border-slate-700/60 p-4"><i class="fa-solid fa-lock text-slate-400 text-xl"></i><div><div class="text-sm font-semibold text-slate-200">View Once</div><div class="text-xs text-slate-400">Already opened in LuChat</div></div></div>'
+    openMediaModal(src,type,mime|| (type==="image"?"image/jpeg":"video/mp4"))
+}
 function openMediaModal(src, type, mimeType = "video/mp4", gallery = null, index = 0) {
 	let modal = el("global-media-modal");
 	let stickerModal = el("sticker-modal");
