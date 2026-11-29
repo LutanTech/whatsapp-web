@@ -4,7 +4,8 @@
     "private": true,
     "main": "index.js",
     "scripts": {
-        "start": "node index.js"
+        "start": "node index.js",
+        "postinstall": "node scripts/patch-baileys.js"
     },
     "engines": {
         "node": ">=20"
