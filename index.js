@@ -957,6 +957,41 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                 const isChannel = jid.endsWith("@newsletter")
                 const isSelf = jid === `${sessionID}@s.whatsapp.net`
 
+                let conversationAvatar = String(
+                    row.chat_avatar || row.avatar || ""
+                ).trim()
+                let conversationSenderAvatar = String(
+                    row.sender_avatar || ""
+                ).trim()
+
+                if(!conversationAvatar){
+                    try{
+                        const refreshed=await refreshConversationAvatar(
+                            session,
+                            row.conversation_key
+                        )
+                        if(refreshed){
+                            conversationAvatar=String(
+                                refreshed.chat_avatar ||
+                                refreshed.avatar ||
+                                ""
+                            ).trim()
+                            conversationSenderAvatar=String(
+                                refreshed.sender_avatar || ""
+                            ).trim()
+                            row.group_name=row.group_name||
+                                refreshed.group_name||""
+                            row.sender_name=row.sender_name||
+                                refreshed.sender_name||""
+                        }
+                    }catch(e){
+                        console.warn(
+                            `[AVATAR] Conversation refresh failed ${row.conversation_key}:`,
+                            e.message
+                        )
+                    }
+                }
+
                 const owner =
                     String(session.sock?.user?.name || "").trim()
 
@@ -1080,6 +1115,9 @@ app.get("/api/conversations", requireSession, async (req, res) => {
                 
                 return {
                     ...row,
+                    avatar:conversationAvatar,
+                    chat_avatar:conversationAvatar,
+                    sender_avatar:conversationSenderAvatar,
                     sender_name:
                         isGroup
                             ? (
