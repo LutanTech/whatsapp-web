@@ -8,7 +8,7 @@ const sharp = require("sharp")
 const cookieParser = require("cookie-parser")
 const { generateWAMessageFromContent, proto }=require("@whiskeysockets/baileys")
 const { pair, logout, restoreSessions, getSessions, getSession,createSession, getPresence, isOnlinePresence, requestPresence, setSessionEventEmitter, createQRSession, setJwt, getContact, getFavoriteStickers } = require("./lib/sessions")
-const { refreshConversationAvatar } = require("./lib/avatar-refresh")
+const { refreshConversationAvatar, refreshSessionAvatars } = require("./lib/avatar-refresh")
 const { all, run, get } = require("./lib/database")
 const { recordMessage, conversationKey, setMessageEmitter } = require("./lib/messages")
 const {  getSavedContactName, clean, unsavedName, getGroupMetadata, setPendingIds, scan } = require("./lib/bot")
@@ -3153,6 +3153,26 @@ async function startServer(){
     await restoreSessions()
 
     setPendingIds(pendingClientIds)
+
+    setTimeout(async()=>{
+        for(const session of getSessions()){
+            try{
+                await refreshSessionAvatars(session)
+            }catch(e){
+                console.warn(`[AVATAR] Startup refresh failed ${session?.id||""}:`,e.message)
+            }
+        }
+    },5000)
+
+    setInterval(async()=>{
+        for(const session of getSessions()){
+            try{
+                await refreshSessionAvatars(session)
+            }catch(e){
+                console.warn(`[AVATAR] Periodic refresh failed ${session?.id||""}:`,e.message)
+            }
+        }
+    },5*60*1000)
 
     setSessionEventEmitter(io)
     setJwt(jwt)
