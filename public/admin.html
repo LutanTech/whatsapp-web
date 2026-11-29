@@ -118,6 +118,8 @@ body {
 	height: 100%;
 }
 
+.connection-dot{position:absolute;width:12px;height:12px;right:-3px;bottom:-3px;border:2px solid #070d19;border-radius:9999px;z-index:2}
+
 .typing-dot{
     width:5px;
     height:5px;
@@ -601,13 +603,13 @@ body.theme-emerald #chatMessagesContainer {
 							<h1 class="font-bold text-sm text-anon-text tracking-wide">LuChat</h1>
 						</div>
 						<div class="flex items-center gap-3 mt-1.5">
-							<div class="relative flex h-7 w-7 items-center justify-center" title="WhatsApp connection">
-								<i class="fa-solid fa-mobile-screen text-xl text-slate-300"></i>
-								<span id="phone-dot" class="absolute bottom-0 right-0 z-10 h-2.5 w-2.5 translate-x-1/4 translate-y-1/4 rounded-full border-2 border-anon-sidebar bg-amber-500"></span>
+							<div class="relative flex h-5 w-5 items-center justify-center" title="WhatsApp connection">
+								<i class="fa-solid fa-mobile-screen text-sm text-slate-300"></i>
+								<span id="phone-dot" class="connection-dot bg-amber-500"></span>
 							</div>
-							<div class="relative flex h-7 w-7 items-center justify-center" title="Socket connection">
-								<i class="fa-solid fa-right-left text-xl text-slate-300"></i>
-								<span id="socket-dot-inline" class="absolute bottom-0 right-0 z-10 h-2.5 w-2.5 translate-x-1/4 translate-y-1/4 rounded-full border-2 border-anon-sidebar bg-amber-500"></span>
+							<div class="relative flex h-5 w-5 items-center justify-center" title="Socket connection">
+								<i class="fa-solid fa-right-left text-sm text-slate-300"></i>
+								<span id="socket-dot-inline" class="connection-dot bg-amber-500"></span>
 							</div>
 						</div>
 					</div>
@@ -2662,8 +2664,7 @@ function initAdminConsole() {
 		try {
 			socket = io();
 			socket.on("connect",async()=>{
-				el("socket-dot").className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-anon-sidebar glow-active"
-				el("socket-dot-inline").className="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-anon-sidebar"
+				el("socket-dot-inline").className="connection-dot bg-emerald-500"
 			
 				const sessionId=localStorage.getItem('adminSession')
 			
@@ -2677,9 +2678,7 @@ function initAdminConsole() {
 				fetchConversations()
 			})
 			socket.on("disconnect", () => {
-				el("socket-dot")
-					.className = "absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-500 border-2 border-anon-sidebar animate-pulse";
-				el("socket-dot-inline").className="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-anon-sidebar animate-pulse"
+				el("socket-dot-inline").className="connection-dot bg-amber-500 animate-pulse"
 				document.querySelectorAll("[data-pending-id]").forEach(el=>{
 						el.querySelector(".retry-pending")?.classList.remove("hidden")
 					})
@@ -7459,7 +7458,7 @@ async function fetchHealth() {
 			:null
 		const phoneConnected=session?.status==="connected"
 		const phoneDot=el("phone-dot")
-		if(phoneDot)phoneDot.className=`absolute bottom-0 right-0 z-10 h-2.5 w-2.5 translate-x-1/4 translate-y-1/4 rounded-full border-2 border-anon-sidebar ${phoneConnected?"bg-emerald-500":"bg-amber-500"}`
+		if(phoneDot)phoneDot.className=`connection-dot ${phoneConnected?"bg-emerald-500":"bg-amber-500"}`
 		if (status) {
 			status.innerText = d.status === "ok" ? "Connected" : "Degraded";
 			status.className = d.status === "ok" ?
