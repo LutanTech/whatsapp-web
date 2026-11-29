@@ -94,7 +94,7 @@ async function executeMedia({sock,jid,media,replyMessage}) {
             console.log("[VV DEBUG] Stored original lookup",JSON.stringify({sessionId,quotedId,found:!!row,mediaPath:row?.media_path,mediaType:row?.media_type}))
             if(row?.media_path){
                 const publicDir=path.resolve(process.cwd(),"public")
-                const filePath=path.resolve(publicDir,String(row.media_path).replace(/^\\/+/, ""))
+                const filePath=path.resolve(publicDir,String(row.media_path).replace(/^\/+/, ""))
                 if(filePath.startsWith(publicDir+path.sep)&&fs.existsSync(filePath)&&fs.statSync(filePath).isFile()){
                     buffer=fs.readFileSync(filePath)
                     console.log("[VV DEBUG] Reusing stored media",JSON.stringify({filePath,size:buffer.length}))
