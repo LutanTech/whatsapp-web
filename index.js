@@ -44,9 +44,6 @@ const MEDIA_DIR=path.join(__dirname,'lib',"uploads")
 app.use("/uploads",express.static(MEDIA_DIR))
 
 console.clear()
-console.log(process.env.BCK_PASS)
-console.log(process.env.ADMIN_EMAIL)
-console.log(process.env.ADMIN_PASS)
 
 
 function previewFile(file){
