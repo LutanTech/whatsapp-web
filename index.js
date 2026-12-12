@@ -949,6 +949,24 @@ app.get("/api/conversations", requireSession, async (req, res) => {
             offset
         ])
 
+        let avatarIndex=0
+        await Promise.all(Array.from({length:Math.min(5,rows.length)},async()=>{
+            while(avatarIndex<rows.length){
+                const row=rows[avatarIndex++]
+                if(row.jid==="status@broadcast"||row.chat_avatar||row.avatar)continue
+                try{
+                    const refreshed=await refreshConversationAvatar(session,row.conversation_key)
+                    if(refreshed){
+                        row.avatar=refreshed.avatar||row.avatar||""
+                        row.chat_avatar=refreshed.chat_avatar||row.chat_avatar||""
+                        row.sender_avatar=refreshed.sender_avatar||row.sender_avatar||""
+                    }
+                }catch(error){
+                    console.error("[AVATAR] Conversation refresh failed:",row.conversation_key,error.message)
+                }
+            }
+        }))
+
         const conversations = await Promise.all(
             rows.map(async row => {
                 const jid = String(row.jid || "")
